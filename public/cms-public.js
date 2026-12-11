@@ -10,5 +10,82 @@ Object.keys(data.variants).forEach(function(key){var rows=data.variants[key],pub
 // Rebuild the price list and calculators from the same variant records.
 document.querySelectorAll('.price-group').forEach(function(group){var link=group.querySelector('header a'),key=link&&link.getAttribute('href').split('#')[0],rows=data.variants[key];if(!rows)return;group.querySelectorAll('.variant-price').forEach(function(n){n.remove()});rows.forEach(function(v){var row=document.createElement('div');row.className='variant-price';var name=document.createElement('strong'),spec=document.createElement('span'),price=document.createElement('b');name.textContent=v.name;spec.textContent=v.engine+' · '+v.gear+' · '+v.drive;price.textContent=Number(v.price)>0?money(Number(v.price)):'Liên hệ báo giá';row.append(name,spec,price);group.appendChild(row)})});
 var roll=document.getElementById('rollCar');if(roll){roll.replaceChildren();Object.keys(data.variants).forEach(function(k){var group=document.createElement('optgroup');group.label=k.replace('.html','');data.variants[k].filter(function(v){return Number(v.price)>0}).forEach(function(v){var o=document.createElement('option');o.value=v.price*1000000;o.textContent=v.name+' — '+v.price+' triệu';group.appendChild(o)});if(group.children.length)roll.appendChild(group)});roll.dispatchEvent(new Event('change',{bubbles:true}))}
-document.querySelectorAll('form').forEach(function(form){var fields=Array.from(form.querySelectorAll('input,select,textarea'));if(!fields.some(function(f){return f.type==='tel'||f.inputMode==='tel'||/phone/i.test(f.name+f.id)}))return;var honey=document.createElement('input');honey.name='website';honey.tabIndex=-1;honey.autocomplete='off';honey.setAttribute('aria-hidden','true');honey.style.cssText='position:absolute;left:-10000px';form.appendChild(honey);form.addEventListener('submit',async function(e){e.preventDefault();e.stopImmediatePropagation();if(!form.reportValidity())return;var button=form.querySelector('[type=submit]'),original=button.textContent,status=form.querySelector('.success,.form-success');if(!status){status=document.createElement('p');form.appendChild(status)}status.setAttribute('role','status');status.style.display='block';status.textContent='Đang gửi yêu cầu…';button.disabled=true;var values=fields.filter(function(f){return !['hidden','checkbox'].includes(f.type)});var phone=values.find(function(f){return f.type==='tel'||f.inputMode==='tel'||/phone/i.test(f.name+f.id)});var detail=values.map(function(f){var l=f.closest('.field');return (l&&l.querySelector('label')?l.querySelector('label').textContent:f.name)+': '+f.value}).join('\n');try{var response=await fetch('/api/leads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:values[0].value,phone:phone.value,interest:form.hasAttribute('data-service-booking')?(form.dataset.requestTitle||'Đặt lịch bảo dưỡng'):form.closest('#testdrive')?'Lái thử':(form.querySelector('select')||{}).value||'Báo giá',details:detail,source:location.pathname,website:honey.value})});var result=await response.json();if(!response.ok)throw new Error(result.error);status.textContent='Đã gửi yêu cầu. Tư vấn viên sẽ liên hệ để xác nhận.';button.textContent='Đã gửi yêu cầu'}catch(error){status.textContent=error.message||'Chưa gửi được. Vui lòng thử lại.';button.disabled=false;button.textContent=original}},true)});
+function trackQuoteRequest(isQuoteRequest) {
+  if (!isQuoteRequest || typeof window.gtag !== 'function') return;
+  window.gtag('event', 'conversion', {
+    send_to: 'AW-18500236642/iRPoCKj8_8kdEOLqzPVE',
+    value: 1.0,
+    currency: 'VND'
+  });
+}
+
+document.querySelectorAll('form').forEach(function (form) {
+  const fields = Array.from(form.querySelectorAll('input,select,textarea'));
+  const isPhone = field => field.type === 'tel' || field.inputMode === 'tel' || /phone/i.test(field.name + field.id);
+  const phone = fields.find(isPhone);
+  if (!phone) return;
+
+  const honey = document.createElement('input');
+  honey.name = 'website';
+  honey.tabIndex = -1;
+  honey.autocomplete = 'off';
+  honey.setAttribute('aria-hidden', 'true');
+  honey.style.cssText = 'position:absolute;left:-10000px';
+  form.appendChild(honey);
+
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!form.reportValidity()) return;
+
+    const isQuoteRequest = form.dataset.requestType === 'quote'
+      || (form.id === 'mainForm' && form.elements.namedItem('need')?.value === 'Nhận báo giá');
+    const button = form.querySelector('[type=submit]');
+    const original = button.textContent;
+    let status = form.querySelector('.success,.form-success');
+    if (!status) {
+      status = document.createElement('p');
+      form.appendChild(status);
+    }
+    status.setAttribute('role', 'status');
+    status.style.display = 'block';
+    status.textContent = 'Đang gửi yêu cầu…';
+    button.disabled = true;
+
+    const values = fields.filter(field => !['hidden', 'checkbox'].includes(field.type));
+    const details = values.map(field => {
+      const label = field.closest('.field')?.querySelector('label');
+      return (label ? label.textContent : field.name) + ': ' + field.value;
+    }).join('\n');
+    const interest = form.hasAttribute('data-service-booking')
+      ? form.dataset.requestTitle || 'Đặt lịch bảo dưỡng'
+      : form.closest('#testdrive') ? 'Lái thử' : form.querySelector('select')?.value || 'Báo giá';
+
+    let saved = false;
+    try {
+      const response = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: values[0].value,
+          phone: phone.value,
+          interest,
+          details,
+          source: location.pathname,
+          website: honey.value
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      saved = response.status === 201 && result.ok === true;
+      status.textContent = 'Đã gửi yêu cầu. Tư vấn viên sẽ liên hệ để xác nhận.';
+      button.textContent = 'Đã gửi yêu cầu';
+    } catch (error) {
+      status.textContent = error.message || 'Chưa gửi được. Vui lòng thử lại.';
+      button.disabled = false;
+      button.textContent = original;
+    }
+    if (saved) trackQuoteRequest(isQuoteRequest);
+  }, true);
+});
 })();
