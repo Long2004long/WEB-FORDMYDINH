@@ -4,6 +4,13 @@ import {readContent,defaults} from '../../lib/cms';
 export const dynamic='force-dynamic';
 const escape=(x:unknown)=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const jsonSafe=(x:unknown)=>JSON.stringify(x).replace(/</g,'\\u003c');
+const googleAdsTag = `<script async src="https://www.googletagmanager.com/gtag/js?id=AW-18500236642"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() { window.dataLayer.push(arguments); }
+  gtag('js', new Date());
+  gtag('config', 'AW-18500236642');
+</script>`;
 export async function GET(r:Request){const url=new URL(r.url);let slug=decodeURIComponent(url.pathname).replace(/^\/|\/$/g,'').replace(/\.html$/,'')||'index';let data:any=defaults;try{data=(await readContent()).data}catch{/* Keep the public catalogue available during storage outages. */}
  if(slug==='variant-data.js')return new Response('window.variantData='+jsonSafe(data.variants)+';',{headers:{'Content-Type':'application/javascript','Cache-Control':'no-cache'}});
  if(slug==='accessory-data.js')return new Response('window.accessoryCatalogues='+jsonSafe(data.accessories)+';',{headers:{'Content-Type':'application/javascript','Cache-Control':'no-cache'}});
@@ -19,5 +26,6 @@ export async function GET(r:Request){const url=new URL(r.url);let slug=decodeURI
  // Remove the old local-only form success handler.
  html=html.replace(/document\.querySelectorAll\('form'\)\.forEach\(form=>form\.addEventListener\('submit',[^\n]+/,'');
  html=html.replace('</body>','<script>window.siteCMS='+jsonSafe({settings:data.settings,variants:data.variants,posts:data.posts.map((p:any)=>({slug:p.slug,title:p.title,image:p.image,published:p.published}))})+';</script><script src="/cms-public.js"></script></body>');
+ html=html.replace(/<\/head>/i,googleAdsTag+'</head>');
  return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','X-Content-Type-Options':'nosniff'}});
 }
